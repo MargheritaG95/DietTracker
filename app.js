@@ -322,6 +322,8 @@ function renderSetup() {
     ${parsing ? `<p class="sub" style="margin-top:10px"><span class="spin"></span>Claude sta leggendo la tua dieta… può volerci fino a un minuto.</p>` : ''}
     ${setupMsg ? `<div class="msg ${setupMsg[0]}">${esc(setupMsg[1])}</div>` : ''}
     <p class="disc">La foto viene inviata a Claude (Anthropic) per la trascrizione e salvata nel tuo spazio privato, così puoi riguardarla dalla scheda Piano. Copri nome e dati personali se preferisci.</p></div>` : ''}
+  <div class="card"><h2>📥 Importa un piano già pronto</h2><p class="sub">Se hai un file del piano (.json), ad esempio preparato con Claude, caricalo qui.</p>
+    <label class="btn full" for="planFile" style="display:block;text-align:center">Scegli file del piano</label><input id="planFile" type="file" accept=".json,application/json" hidden></div>
   <div class="card"><h2>✍️ Inseriscila a mano</h2><p class="sub">Parti da uno schema vuoto con colazione, spuntini, pranzo e cena.</p>
     <button class="btn full" data-act="manual">Compila a mano</button></div>
   ${PLAN ? `<button class="btn ghost" style="width:100%;margin-top:14px" data-act="cancelSetup">Annulla, tieni il piano attuale</button>` : ''}
@@ -340,6 +342,16 @@ async function fileToPart(file) {
   const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
   const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
   return { type: 'image', media_type: 'image/jpeg', data: b64, blob, ext: 'jpg' };
+}
+async function onPlanFile(file) {
+  if (!file) return;
+  try {
+    const j = JSON.parse(await file.text());
+    const plan = normPlan(j && j.plan ? j.plan : j);
+    if (!plan.meals.length) throw new Error();
+    ED = plan; edFrom = 'import'; edDay = 1; view = 'edit'; setupMsg = null;
+  } catch (e) { setupMsg = ['err', 'Questo file non sembra un piano di DietTracker.']; }
+  render(); window.scrollTo(0, 0);
 }
 async function onDietFiles(files) {
   if (!files.length) return;
@@ -409,8 +421,8 @@ function renderEditor() {
   const dayChips = WEEK_ORDER.map(d => `<button data-edact="day" data-v="${d}" class="${d === edDay ? 'on' : ''}">${GIORNI[d]}</button>`).join('');
   const mealOpts = sel => P.meals.map(m => `<option value="${m.k}" ${m.k === sel ? 'selected' : ''}>${esc(m.n)}</option>`).join('');
   return `<div class="ed">
-  <h1>${edFrom === 'parse' ? 'Controlla la tua dieta' : 'Il tuo piano'}</h1>
-  <p class="sub">${edFrom === 'parse' ? 'Claude l’ha trascritta così. Controlla giorno per giorno e correggi quello che non torna, poi salva.' : 'Modifica pasti, alimenti, integratori e obiettivi.'}</p>
+  <h1>${edFrom === 'parse' || edFrom === 'import' ? 'Controlla la tua dieta' : 'Il tuo piano'}</h1>
+  <p class="sub">${edFrom === 'import' ? 'Ecco il piano importato. Controlla giorno per giorno e correggi quello che non torna, poi salva.' : edFrom === 'parse' ? 'Claude l’ha trascritta così. Controlla giorno per giorno e correggi quello che non torna, poi salva.' : 'Modifica pasti, alimenti, integratori e obiettivi.'}</p>
 
   <div class="card"><h3>Pasti della giornata</h3>
     ${P.meals.map((m, i) => `<div class="row2"><input data-ed="meals.${i}.n" value="${esc(m.n)}" aria-label="Nome pasto"><input type="time" data-ed="meals.${i}.h" value="${esc(m.h)}" aria-label="Orario"><span style="display:flex;gap:4px"><button class="mini" data-edact="up" data-v="${i}" aria-label="Sposta su">↑</button><button class="mini" data-edact="delMeal" data-v="${i}" aria-label="Elimina pasto">✕</button></span></div>`).join('')}
@@ -839,6 +851,7 @@ app.addEventListener('click', async e => {
 app.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'dietFile') { onDietFiles(t.files); return; }
+  if (t.id === 'planFile') { onPlanFile(t.files[0]); return; }
   if (t.id === 'dietPhotoOnly') { onDietPhotoOnly(t.files); return; }
   if (view === 'edit') { onEditorInput(t); return; }
   const k = key(viewDate);
