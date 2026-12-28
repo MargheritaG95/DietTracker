@@ -76,7 +76,7 @@ function evalPrompt(b: Record<string, unknown>) {
   const meal = clip(b.meal, 40), day = clip(b.day, 20);
   const prescribed = Array.isArray(b.prescribed) ? (b.prescribed as unknown[]).slice(0, 15).map((x) => clip(x, 80)).join("; ") : "";
   const eaten = clip(b.eaten, 200);
-  const fmt = `Rispondi solo con JSON: {"vicinanza": numero intero, "nota": "frase in italiano di massimo 12 parole che spiega il perché"}`;
+  const fmt = `Rispondi solo con JSON: {"vicinanza": numero intero, "nota": "frase in italiano di massimo 12 parole che spiega il perché", "kcal": stima intera delle calorie di ciò che ha mangiato}`;
   if (b.kind === "extra") {
     return `Sei un nutrizionista. Valuta quanto un cibo mangiato in più, fuori dal piano, è compatibile con la dieta.\n${context}\nGiorno: ${day}. Ha mangiato in più: "${eaten}".\nDai un punteggio "vicinanza" da 0 a 100: 100 = innocuo (es. verdura, tè, acqua); 60–80 = poco impatto; 30–50 = impatto moderato; 0–20 = molto contrario alla dieta.\n${fmt}`;
   }
@@ -133,7 +133,8 @@ Deno.serve(async (req) => {
       const r = await askClaude(EVAL_MODEL, [{ type: "text", text: evalPrompt(body) }], 200);
       const p = Math.max(0, Math.min(100, Math.round(Number(r.vicinanza))));
       if (Number.isNaN(p)) throw new Error("Valutazione non valida");
-      return json({ p, nota: clip(r.nota, 140) });
+      const kc = Math.round(Number(r.kcal));
+      return json({ p, nota: clip(r.nota, 140), kcal: Number.isFinite(kc) && kc >= 0 && kc < 5000 ? kc : null });
     }
 
     return json({ error: "mode" }, 400);

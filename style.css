@@ -253,3 +253,12 @@ nav button.on{color:var(--ink);font-weight:600}
 .photo .pbar span:first-child{font-weight:600;font-size:17px}
 .photo.zoom img{width:220%;max-width:none}
 .photo .pdflink{color:#fff;background:rgba(255,255,255,.15);border-radius:12px;padding:14px;text-align:center;font-weight:600;text-decoration:none}
+
+/* Barra calorie */
+.kbar{position:sticky;top:0;z-index:30;background:var(--bg);margin:-16px -16px 10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid var(--line)}
+.kbar .kt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;font-variant-numeric:tabular-nums}
+.kbar .kb{height:10px;border-radius:5px;background:var(--line);margin-top:6px;overflow:hidden}
+.kbar .kb i{display:block;height:100%;border-radius:5px;transition:width .3s}
+.kbar small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.kc{display:block;color:var(--muted);font-size:12px;text-decoration:none}
+.kcv{font-size:12px;color:var(--muted);margin-top:4px}

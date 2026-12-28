@@ -208,6 +208,112 @@ function bgEval(D) {
   if (c.poco) return ['--s70', c.ok ? `Un po' a fatica (${parts}).` : 'Poco / a fatica.'];
   return ['--s100', n === 1 ? 'Normale.' : `${n} volte, tutte normali.`];
 }
+/* ---------- Stima calorie (valori indicativi per 100 g a crudo) ---------- */
+const KC=[
+ // [regex, kcal per 100 g, grammi di default, kcal a pezzo (opz.), pezzi di default (opz.)]
+ [/acqua|tisana|infus|(^|[\s(])t[eèé](?=[\s)/,]|$)|\bthe\b/,0,0],
+ [/cappuccin/,0,0,90],
+ [/caff/,0,0,2],
+ [/aminoacid/,400,3],
+ [/latte di riso/,47,200],[/latte di soia|soia/,33,150],[/latte di avena|avena senza/,45,150],[/\blatte\b/,46,150],
+ [/yogurt/,60,125],
+ [/fette biscottate|fetta biscottata/,0,0,37,4],
+ [/biscott|frollin/,0,0,45,2],
+ [/marmellat|confettur/,150,20,40],
+ [/corn ?flakes|coco pops|cereali|fiocchi di (riso|avena|farro)|muesli/,375,30],
+ [/crema 100%|crema di arachidi|burro di arachidi|crema (di )?frutta secca/,600,10],
+ [/frutta secca|mandorl|\bnoci\b|nocciol|anacard|pistacch/,600,15],
+ [/banana/,89,120],
+ [/gelato|coppetta/,0,0,250],
+ [/cioccolat|ciocco/,550,10],
+ [/pizza/,0,0,800],
+ [/panino|tramezzin|piadin/,0,0,400],
+ [/brioche|cornetto|croissant/,0,0,250],
+ [/vino|calice|prosecco|spritz/,0,0,90],
+ [/birra/,0,0,150],
+ [/bresaola/,150,80],[/prosciutto|speck/,220,50],
+ [/salmone affumicato/,150,60],[/salmone/,185,100],
+ [/tonno rio|tonno in (vetro|scatola)|tonno al naturale|scatolett/,0,0,70],
+ [/tonno/,130,100],
+ [/alici|acciugh|sardin|sardin|sgombr/,130,100],
+ [/gamber|seppi|calamar|polpo|cozze|vongol/,80,120],
+ [/tartare/,130,100],
+ [/merluzz|orata|spigol|branzin|sogliol|dentic|rombo|platess|nasell|pesce bianco|pesce spada/,90,150],
+ [/pesce/,95,150],
+ [/hamburger|manzo|vitell|maiale|agnell|carne rossa|bistecc|tagliat/,140,120],
+ [/pollo|tacchin|conigli|carne bianca|polpettin/,110,120],
+ [/uov|frittat/,0,0,75,2],
+ [/parmigian|grana/,390,6],
+ [/ricotta/,140,100],[/stracchin|crescenz/,300,100],[/mozzarell/,250,125],[/fiocchi di latte/,100,100],[/primosale/,270,100],
+ [/formagg/,320,50],
+ [/pasta (100%|di) legumi/,340,50],
+ [/legumi secchi|lenticchie.*secch|secch.*(lenticch|ceci|fagiol)/,330,50],
+ [/lenticch|ceci|fagioli\b|piselli|legumi|cannellini|borlotti|edamame/,100,150],
+ [/fagiolini/,25,200],
+ [/pasta fresca|gnocch/,280,100],
+ [/pasta|spaghett|penne|fusilli|maccheroni|lasagn/,355,80],
+ [/riso\b|risott/,350,70],
+ [/cous ?cous|farro|orzo|quinoa|bulgur/,350,60],
+ [/pan grattato|pangrattato/,350,10],
+ [/pane|pan carr/,270,50],
+ [/galbusera|zero grano/,0,0,28,4],
+ [/gallett/,0,0,30,4],
+ [/crackers?|grissin/,420,25],
+ [/patat/,80,200],
+ [/frutt|mela|\bpera\b|arancia|kiwi|fragol|mandarin|pesca|albicocc|ananas|uva\b|melone|anguria|clementin/,50,150],
+ [/olio|olive/,900,10],
+ [/insalat|verdur|zucchin|spinac|cicori|broccol|carot|pinzimon|zucca|vellutat|pomodor|melanzan|peperon|cavol|finocch|lattug|rucola|bietol|asparag|funghi|minestron/,25,200],
+];
+function kcalPart(t){
+  const s=' '+t.toLowerCase()+' ';
+  const e=KC.find(x=>x[0].test(s)); if(!e) return null;
+  const [,k100,defG,piece,defN]=e;
+  let g=null; const m=s.match(/(\d+(?:[.,]\d+)?)\s*(?:[-–]\s*(\d+(?:[.,]\d+)?)\s*)?(kg|g|gr|grammi|ml|cl|l)\b/);
+  if(m){let a=parseFloat(m[1].replace(',','.')),b=m[2]?parseFloat(m[2].replace(',','.')):a;g=(a+b)/2;if(m[3]==='kg'||m[3]==='l')g*=1000;if(m[3]==='cl')g*=10;}
+  const cm=s.match(/^\s*(\d+)\s+(?!g\b|gr\b|ml\b)/)||s.match(/[x×]\s*(\d+)\b/);
+  const n=cm?parseInt(cm[1]):null;
+  const hasQ=g!=null||n!=null;
+  if(piece){ if(g!=null&&k100) return {v:Math.round(g*k100/100),e,hasQ}; return {v:Math.round((n||defN||1)*piece),e,hasQ}; }
+  if(g==null){const sp=s.match(/(\d+)?\s*cucchiain/);const sp2=s.match(/(\d+)?\s*cucchia(io|i)\b/);
+    if(sp)g=(sp[1]?parseInt(sp[1]):1)*5; else if(sp2)g=(sp2[1]?parseInt(sp2[1]):1)*(/parmigian|grana/.test(s)?6:10);}
+  if(g==null) g=defG*(n&&/^\s*\d/.test(s)&&!/mandorl|noci|nocciol|anacard/.test(s)?n:1);
+  return {v:Math.round(g*k100/100),e,hasQ};
+}
+/* Stima le calorie di un testo libero, es. "pasta al pomodoro 80 g + 1 birra". null se non riconosciuto. */
+function kcalOf(text){
+  if(!text) return null;
+  const parts=String(text).split(/\s*(?:\+|,|;| e | con | più )\s*/i).filter(Boolean);
+  let tot=0,known=false;const seen=new Set();
+  parts.forEach(p=>{const r=kcalPart(p);if(!r)return;if(seen.has(r.e)&&!r.hasQ)return;seen.add(r.e);tot+=r.v;known=true;});
+  return known?tot:null;
+}
+
+/* ---------- Calorie della giornata ---------- */
+const fmtK=n=>Math.round(n).toLocaleString('it-IT');
+function itemKcal(it){return (it.sup||it.act)?0:(kcalOf(it.t)||0);}
+function varKcal(n,ev){return (ev&&ev.kcal!=null)?ev.kcal:kcalOf(n);}
+function dayKcal(k,d){
+  const D=S.days[k];let target=0,eaten=0,unk=0;const mlDone={};
+  planFor(d).forEach(m=>m.items.forEach(it=>{
+    if(it.sup||it.act)return;const base=itemKcal(it);target+=base;
+    if(!D||!D.it)return;
+    const ML=D.ml&&D.ml[it.mk];
+    if(ML){if(!mlDone[it.mk]&&ML.n){mlDone[it.mk]=1;const v=varKcal(ML.n,ML.ev);if(v==null)unk++;else eaten+=v;}return;}
+    const s=D.it[it.id];if(!s)return;
+    if(s.s==='ok')eaten+=base;
+    else if(s.s==='swap'){const v=s.n?kcalOf(s.n):null;eaten+=v==null?base:v;}
+    else if(s.s==='var'){const v=varKcal(s.n,s.ev);if(v==null){unk++;eaten+=base;}else eaten+=v;}
+  }));
+  ((D&&D.ex)||[]).forEach(e=>{const v=varKcal(e,D.exEv&&D.exEv[e]);if(v==null)unk++;else eaten+=v;});
+  return {target,eaten,unk};
+}
+function kbarHtml(k,d){
+  const c=dayKcal(k,d);if(!c.target)return '';
+  const pct=c.eaten/c.target,col=pct>1?'--s0':pct>0.9?'--s70':'--s100',left=c.target-c.eaten;
+  return `<div class="kbar"><div class="kt"><span>🔥 <b>${fmtK(c.eaten)}</b> / ${fmtK(c.target)} kcal</span><span style="color:var(${col==='--s70'?'--s70t':col});font-weight:600">${left>=0?'restano '+fmtK(left):'+'+fmtK(-left)+' oltre'}</span></div><div class="kb"><i style="width:${Math.min(100,pct*100)}%;background:var(${col})"></i></div>${c.unk?`<small>${c.unk} ${c.unk===1?'voce senza stima':'voci senza stima'}: scrivi anche i grammi (es. 80 g)</small>`:''}</div>`;
+}
+function kcalNote(v){return `<div class="kcv">${v==null?'Calorie non stimate: aggiungi i grammi (es. 80 g)':'≈ '+fmtK(v)+' kcal'}</div>`;}
+
 function verdict(p, any) {
   if (!any) return 'Ancora niente segnato. Parti dal primo pasto.';
   if (p >= 90) return 'Giornata da manuale.';
@@ -229,7 +335,7 @@ function evHtml(ref, ev, has) {
   return top + chips;
 }
 function setManual(ref, p) {
-  const [k, kind, id] = ref.split('|'); const D = day(k); const ev = { p, nota: '', man: true };
+  const [k, kind, id] = ref.split('|'); const D = day(k); const ev = { p, nota: '', man: true }; const prevEv = kind === 'it' ? (D.it[id] || {}).ev : kind === 'ml' ? ((D.ml || {})[id] || {}).ev : (D.exEv || {})[D.ex[+id]]; if (prevEv && prevEv.kcal != null) ev.kcal = prevEv.kcal;
   if (kind === 'it') { if (!D.it[id]) return; const cur = D.it[id].ev; if (cur && cur.man && cur.p === p) delete D.it[id].ev; else D.it[id].ev = ev; }
   else if (kind === 'ml') { const ML = D.ml && D.ml[id]; if (!ML) return; if (ML.ev && ML.ev.man && ML.ev.p === p) delete ML.ev; else ML.ev = ev; }
   else { const e = D.ex[+id]; if (e == null) return; D.exEv = D.exEv || {}; const cur = D.exEv[e]; if (cur && cur.man && cur.p === p) delete D.exEv[e]; else D.exEv[e] = ev; }
@@ -254,7 +360,7 @@ async function valuta(ref) {
   evBusy[ref] = true; delete evErr[ref]; render();
   try {
     const r = await callAI(body);
-    const ev = { p: Number(r.p), nota: String(r.nota || '') };
+    const ev = { p: Number(r.p), nota: String(r.nota || '') }; if (r.kcal != null && isFinite(Number(r.kcal))) ev.kcal = Math.round(Number(r.kcal));
     if (kind === 'it') { if (D.it[id]) D.it[id].ev = ev; } else if (kind === 'ml') { if (D.ml && D.ml[id]) D.ml[id].ev = ev; } else { D.exEv = D.exEv || {}; D.exEv[D.ex[+id]] = ev; }
     saveDay(k);
   } catch (e) { evErr[ref] = e.message || 'Valutazione non riuscita.'; }
@@ -524,7 +630,7 @@ function renderOggi() {
   const seg = (v, c, off) => `<circle class="arc" cx="60" cy="60" r="52" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${v * C} ${C}" stroke-dashoffset="${-off * C}"/>`;
   const fOk = (sc.ok + sc.sw) / sc.n, fVa = (sc.va + sc.ms) / sc.n, fSk = sc.sk / sc.n;
   const weigh = PLAN.weigh_days.includes(d);
-  let h = `
+  let h = kbarHtml(k, d) + `
   <div class="sub">${today ? 'Oggi' : 'Stai modificando un altro giorno'}</div>
   <h1>${GIORNI_L[d]} ${viewDate.getDate()} ${MESI[viewDate.getMonth()]}</h1>
   ${today ? '' : '<button class="back" data-today>Torna a oggi</button>'}
@@ -550,15 +656,15 @@ function renderOggi() {
     h += `<section class="meal ${m.k === nextK ? 'next' : ''}"><header><h2>${esc(m.n)}</h2><span class="t">${m.k === nextK ? '<span class="hl">Adesso</span> ' : ''}${esc(m.h)}</span></header>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}`;
     const hasFood = m.items.some(it => !it.sup && !it.act); const ML = D.ml && D.ml[m.k];
     if (hasFood && !ML) h += `<div class="note"><button class="mlbtn" data-mealvar="${m.k}">↻ Ho cambiato tutto il pasto</button></div>`;
-    if (ML) h += `<div class="mlbox"><div class="mlhead"><b>Pasto cambiato</b><button class="mlbtn" data-mlcancel="${m.k}">Annulla</button></div><input data-mlnote="${m.k}" placeholder="Cosa hai mangiato? Es. pizza margherita e una birra" value="${esc(ML.n || '')}">${evHtml(k + '|ml|' + m.k, ML.ev, !!ML.n)}</div>`;
+    if (ML) h += `<div class="mlbox"><div class="mlhead"><b>Pasto cambiato</b><button class="mlbtn" data-mlcancel="${m.k}">Annulla</button></div><input data-mlnote="${m.k}" placeholder="Cosa hai mangiato? Es. pizza margherita e una birra" value="${esc(ML.n || '')}">${ML.n ? kcalNote(varKcal(ML.n, ML.ev)) : ''}${evHtml(k + '|ml|' + m.k, ML.ev, !!ML.n)}</div>`;
     m.items.forEach(it => {
       const s = D.it[it.id] || {}; const food = !it.sup && !it.act;
       if (ML && food) { h += `<div class="item mlgone"><div class="top"><div class="txt">${esc(it.t)}</div></div></div>`; return; }
       let swapHtml = '';
       if (food) { const opts = pool(it.mk, it.t); if (opts.length) swapHtml = `<div class="swapbox"><select data-swap aria-label="Alimento preso da un altro giorno"><option value="">Scegli da un altro giorno…</option>${opts.map(o => `<option ${s.s === 'swap' && s.n === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select><div class="hint">Scambio previsto dalla dieta: non è uno sgarro.</div></div>`; }
-      h += `<div class="item ${s.s || ''} ${it.act ? 'act' : ''}" data-id="${it.id}"><div class="top"><div class="txt">${it.sup ? '<span class="tag">integratore</span>' : ''}${esc(it.t)}${s.s === 'swap' && s.n ? `<div style="color:var(--green)">⇄ ${esc(s.n)}</div>` : ''}</div>
+      h += `<div class="item ${s.s || ''} ${it.act ? 'act' : ''}" data-id="${it.id}"><div class="top"><div class="txt">${it.sup ? '<span class="tag">integratore</span>' : ''}${esc(it.t)}${food && itemKcal(it) ? `<small class="kc">${fmtK(itemKcal(it))} kcal</small>` : ''}${s.s === 'swap' && s.n ? `<div style="color:var(--green)">⇄ ${esc(s.n)}</div>` : ''}</div>
       <div class="acts"><button class="ok ${s.s === 'ok' ? 'on' : ''}" data-set="ok" aria-label="Fatto come da dieta">✓</button>${food ? `${swapHtml ? `<button class="swap ${s.s === 'swap' ? 'on' : ''}" data-set="swap" aria-label="Scambiato con un altro giorno">⇄</button>` : ''}<button class="var ${s.s === 'var' ? 'on' : ''}" data-set="var" aria-label="Variato">↻</button>` : ''}<button class="skip ${s.s === 'skip' ? 'on' : ''}" data-set="skip" aria-label="${it.act ? 'Non fatto' : 'Non preso'}">✕</button></div></div>
-      ${swapHtml}${food ? `<div class="varbox"><input data-note placeholder="Cosa hai mangiato al posto di questo? Es. pasta al pomodoro 80 g" value="${esc(s.n || '')}">${evHtml(k + '|it|' + it.id, s.ev, !!s.n)}</div>` : ''}</div>`;
+      ${swapHtml}${food ? `<div class="varbox"><input data-note placeholder="Cosa hai mangiato al posto di questo? Es. pasta al pomodoro 80 g" value="${esc(s.n || '')}">${s.n ? kcalNote(varKcal(s.n, s.ev)) : ''}${evHtml(k + '|it|' + it.id, s.ev, !!s.n)}</div>` : ''}</div>`;
     });
     h += `</section>`;
   });
@@ -567,7 +673,7 @@ function renderOggi() {
     <div class="sprow"><input id="spName" placeholder="es. Padel" list="spList"><input id="spMin" type="number" inputmode="numeric" placeholder="min"><button class="btn" id="spAdd">Aggiungi</button></div>
     <datalist id="spList">${[...new Set(Object.values(S.days).flatMap(x => (x.sp || []).map(y => y.n)).concat(['Palestra', 'Corsa', 'Camminata', 'Padel', 'Nuoto', 'Bici', 'Yoga', 'Pilates', 'Tennis']))].map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
   h += `<div class="extras"><h2>Fuori dieta</h2><div class="sub">Ogni cosa mangiata fuori dal piano è uno sgarro: valuta quanto pesa.</div>
-    <div>${D.ex.map((e, i) => `<div style="margin-top:6px"><span class="chip" style="margin-top:0">${esc(e)}<button data-delex="${i}" aria-label="Rimuovi">×</button></span>${evHtml(k + '|ex|' + i, D.exEv && D.exEv[e], true)}</div>`).join('')}</div>
+    <div>${D.ex.map((e, i) => `<div style="margin-top:6px"><span class="chip" style="margin-top:0">${esc(e)}${(() => { const v = varKcal(e, D.exEv && D.exEv[e]); return v == null ? '' : ' · ≈ ' + fmtK(v) + ' kcal'; })()}<button data-delex="${i}" aria-label="Rimuovi">×</button></span>${evHtml(k + '|ex|' + i, D.exEv && D.exEv[e], true)}</div>`).join('')}</div>
     <div class="addrow"><input id="exIn" placeholder="es. 2 biscotti"><button class="btn" id="exAdd">Aggiungi</button></div></div>`;
   D.bg = D.bg || [];
   const be = bgEval(D);
